@@ -83,3 +83,26 @@ def test_profile_number_resolution(tmp_path, monkeypatch):
     assert c.profile_number() == "12345"
     assert c.profile_number() == "12345"  # cached
     fake.get_user_profile.assert_called_once()
+
+
+def test_request_retries_once_on_auth_error(tmp_path, monkeypatch):
+    auth_error = client_mod.GarminConnectAuthenticationError("expired")
+
+    fake = MagicMock()
+    fake.client.post = MagicMock(side_effect=[auth_error, {"ok": True}])
+    monkeypatch.setattr(client_mod, "Garmin", lambda *a, **k: fake)
+
+    c = GarminClient(make_config(tmp_path, with_creds=True))
+    assert c.request("post", "/x", json={"a": 1}) == {"ok": True}
+    assert fake.client.post.call_count == 2
+    fake.client.post.assert_called_with("connectapi", "/x", api=True, json={"a": 1})
+
+
+def test_request_rejects_unknown_verbs(tmp_path, monkeypatch):
+    monkeypatch.setattr(client_mod, "Garmin", lambda *a, **k: MagicMock())
+    c = GarminClient(make_config(tmp_path, with_creds=True))
+    try:
+        c.request("get", "/x")
+    except ValueError:
+        return
+    raise AssertionError("expected ValueError")

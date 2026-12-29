@@ -5,6 +5,32 @@ All notable changes to this project are documented here.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.0] - 2026-12-29
+
+### Added
+- **PacePro strategies.** Five new tools: `create_pacepro_strategy`,
+  `get_pacepro_strategies`, `get_pacepro_strategy`, `send_pacepro_to_device`
+  and `delete_pacepro_strategy`. A strategy is built from a goal time (even
+  pace, or a negative split given as the percentage by which the last
+  kilometre is faster than the first) or from an explicit list of
+  per-kilometre paces. `send_pacepro_to_device` queues it for a watch, which
+  downloads it on the next sync. Splits are one kilometre each, and paces are
+  not adjusted for the hills of a linked course.
+- `GarminClient.request()` for Connect API writes that `garminconnect` has no
+  method for, with the same single re-authentication retry as `call()`.
+
+### Changed
+- Dependency floor `garminconnect>=0.3.20` (was `>=0.3.6`).
+- Lockfile refresh: `garminconnect` 0.3.17 -> 0.3.23, `mcp` 2.3.0 -> 2.4.1,
+  `pydantic` 2.13.5 -> 2.14.4, `starlette` 1.7.0 -> 1.11.2, `uvicorn`
+  0.54.0 -> 0.58.0, `sse-starlette` 3.5.0 -> 5.0.0, `python-dotenv`
+  1.2.4 -> 1.2.5, plus smaller bumps. Dev: `pytest` 9.1.1 -> 9.2.0, `ruff`
+  0.16.10 -> 0.17.8.
+- This is the first tagged release on MCP Python SDK v2: 0.4.0 was merged but
+  never tagged or published.
+
+[0.5.0]: https://github.com/stitrace/garmin-mcp-server/releases/tag/v0.5.0
+
 ## [0.4.0] - 2026-11-17
 
 ### Changed

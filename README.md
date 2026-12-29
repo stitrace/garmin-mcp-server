@@ -29,7 +29,7 @@ Ask your assistant — it now has the data.
 
 ## ✨ Highlights
 
-- **Full API coverage** — 48 hand-crafted tools for the everyday questions
+- **Full API coverage** — 53 hand-crafted tools for the everyday questions
   (with friendly date handling) **plus every remaining `garminconnect` method
   auto-exposed** (100+ tools total), so the complete Garmin Connect surface is
   available: endurance score, intensity minutes, FTP, lactate threshold,
@@ -249,6 +249,22 @@ MCP-compliant client works the same way.
 | `get_workouts` | Saved workouts |
 | `get_workout` | Single workout by ID |
 | `get_menstrual_data` | Menstrual-cycle data for a date |
+
+</details>
+
+<details>
+<summary><b>PacePro strategies</b></summary>
+
+| Tool | Description |
+|------|-------------|
+| `get_pacepro_strategies` | Saved PacePro strategies (id, name, distance, goal time) |
+| `get_pacepro_strategy` | One strategy with the pace of every split |
+| `create_pacepro_strategy` | ✍️ Create a strategy from a goal time (even or negative split) or from per-kilometre paces |
+| `send_pacepro_to_device` | ✍️ Queue a strategy for a watch; it arrives on the next sync |
+| `delete_pacepro_strategy` | ✍️ Delete a strategy from Garmin Connect |
+
+Splits are one kilometre each. Paces are used exactly as given: linking a
+strategy to a course with `course_id` does not adjust them for hills.
 
 </details>
 

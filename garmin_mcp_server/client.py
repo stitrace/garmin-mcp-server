@@ -126,6 +126,26 @@ class GarminClient:
             fn = getattr(self._reauth(), method)
             return fn(*args, **kwargs)
 
+    def request(self, verb: str, path: str, **kwargs: Any) -> Any:
+        """Send a raw request to the Connect API, re-authenticating once on auth failure.
+
+        For endpoints garminconnect has no method for. ``verb`` is ``"post"``,
+        ``"put"`` or ``"delete"``; reads go through ``call("connectapi", path)``.
+        """
+        if verb not in ("post", "put", "delete"):
+            raise ValueError(f"Unsupported verb {verb!r}.")
+
+        def send(garmin: Garmin) -> Any:
+            return getattr(garmin.client, verb)("connectapi", path, api=True, **kwargs)
+
+        try:
+            return send(self.raw)
+        except Exception as exc:
+            if not self._is_auth_error(exc):
+                raise
+            logger.warning("%s %s failed (%s); retrying after re-auth", verb, path, exc)
+            return send(self._reauth())
+
     # -- convenience -------------------------------------------------------
 
     def profile_number(self) -> str:

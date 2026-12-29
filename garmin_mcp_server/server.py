@@ -20,6 +20,7 @@ from typing import Any
 from garminconnect import Garmin
 from mcp.server.mcpserver import MCPServer
 
+from . import pacepro
 from .client import GarminAuthError, GarminClient
 from .helpers import resolve_date, resolve_range, trim
 
@@ -444,6 +445,120 @@ def get_workouts(start: int = 0, end: int = 100) -> Any:
 def get_workout(workout_id: int | str) -> dict:
     """Get a single saved workout by ID."""
     return trim(_call("get_workout_by_id", workout_id))
+
+
+# ===========================================================================
+# PacePro strategies
+# ===========================================================================
+
+
+def _request(verb: str, path: str, **kwargs: Any) -> Any:
+    """Raw Connect API write with the same error wrapping as ``_call``."""
+    try:
+        return get_client().request(verb, path, **kwargs)
+    except GarminAuthError:
+        raise
+    except Exception as exc:
+        raise RuntimeError(f"Garmin API call '{verb.upper()} {path}' failed: {exc}") from exc
+
+
+@mcp.tool()
+def get_pacepro_strategies() -> list[dict]:
+    """List saved PacePro strategies (id, name, distance, goal time), without splits."""
+    bands = _call("get_pace_bands") or []
+    return [pacepro.describe({**band, "paceBandSplits": None}) for band in bands]
+
+
+@mcp.tool()
+def get_pacepro_strategy(strategy_id: int) -> dict:
+    """Get one PacePro strategy with the pace of every split."""
+    return pacepro.describe(_call("connectapi", f"{pacepro.PACEBANDS_PATH}/{int(strategy_id)}"))
+
+
+@mcp.tool()
+def create_pacepro_strategy(
+    name: str,
+    distance_km: float,
+    goal_time: str | None = None,
+    split_paces: str | None = None,
+    negative_split_pct: float = 0.0,
+    course_id: int | None = None,
+    event_date: str | None = None,
+) -> dict:
+    """Create a PacePro pacing strategy (WRITES to your Garmin account).
+
+    Splits are one kilometre each; a distance that is not whole gets a shorter
+    last split. Describe the pacing in one of two ways:
+
+    * ``goal_time`` ("1:45:00", "24:10" or seconds) for an even pace, optionally
+      with ``negative_split_pct`` — how many percent faster the last split is
+      than the first (negative plans a fade). The goal time is kept exact.
+    * ``split_paces`` — a JSON list with one pace per split, e.g.
+      '["5:10", "5:05", "5:00"]' (strings "M:SS" or seconds per km).
+
+    ``course_id`` links the strategy to a saved course; the paces are used as
+    given and are not adjusted for the course's hills. ``event_date`` is an
+    optional race date. The strategy reaches a watch only after
+    ``send_pacepro_to_device``.
+    """
+    paces = None
+    if split_paces:
+        try:
+            paces = json.loads(split_paces)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"split_paces must be a JSON list: {exc}") from exc
+        if not isinstance(paces, list):
+            raise ValueError("split_paces must be a JSON list.")
+    body = pacepro.build_strategy(
+        name=name,
+        distance_km=distance_km,
+        goal_time=goal_time,
+        split_paces=paces,
+        negative_split_pct=negative_split_pct,
+        course_id=course_id,
+        event_date=resolve_date(event_date) if event_date else None,
+    )
+    return pacepro.describe(_request("post", pacepro.PACEBANDS_PATH, json=body))
+
+
+@mcp.tool()
+def send_pacepro_to_device(strategy_id: int, device_id: int | None = None) -> dict:
+    """Queue a PacePro strategy for a device (WRITES to your Garmin account).
+
+    The device downloads it on its next sync. Without ``device_id`` the last
+    used device is taken, which may be a bike computer — pass the watch's id
+    from ``get_devices`` to be sure.
+    """
+    strategy_id = int(strategy_id)
+    band = _call("connectapi", f"{pacepro.PACEBANDS_PATH}/{strategy_id}")
+    name = (band.get("paceBandSummary") or {}).get("name") or f"PacePro {strategy_id}"
+    if device_id is None:
+        device_id = _call("get_device_last_used")["userDeviceId"]
+    queued = _request(
+        "post",
+        pacepro.DEVICE_MESSAGES_PATH,
+        json=pacepro.device_message(strategy_id, name, int(device_id)),
+    )
+    first = queued[0] if isinstance(queued, list) and queued else {}
+    return {
+        "strategy_id": strategy_id,
+        "name": name,
+        "device_id": int(device_id),
+        "device_name": first.get("deviceName"),
+        "message_id": first.get("messageId"),
+        "status": first.get("messageStatus"),
+    }
+
+
+@mcp.tool()
+def delete_pacepro_strategy(strategy_id: int) -> dict:
+    """DESTRUCTIVE: permanently delete a PacePro strategy from Garmin Connect.
+
+    A copy already synced to a device stays there until removed on the device.
+    """
+    strategy_id = int(strategy_id)
+    _request("delete", f"{pacepro.PACEBANDS_PATH}/{strategy_id}")
+    return {"deleted": strategy_id}
 
 
 # ===========================================================================

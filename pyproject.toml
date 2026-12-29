@@ -6,7 +6,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "garmin-mcp-server"
-version = "0.4.0"
+version = "0.5.0"
 description = "A comprehensive Model Context Protocol (MCP) server for Garmin Connect — bring your health, fitness and activity data to any LLM."
 readme = "README.md"
 license = { text = "MIT" }
@@ -33,7 +33,7 @@ classifiers = [
 ]
 dependencies = [
     "mcp>=2,<3",
-    "garminconnect>=0.3.6",
+    "garminconnect>=0.3.20",
     "python-dotenv>=1.0.0",
 ]
 
